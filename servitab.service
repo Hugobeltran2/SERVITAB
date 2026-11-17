@@ -1,0 +1,21 @@
+[Unit]
+Description=SERVITAB - Servidor de Aplicacion Gunicorn (WSGI)
+After=network.target
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/servitab
+Environment="PATH=/var/www/servitab/.venv/bin"
+EnvironmentFile=/var/www/servitab/.env
+ExecStart=/var/www/servitab/.venv/bin/gunicorn --config gunicorn.conf.py wsgi:app
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=5
+PrivateTmp=true
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,68 @@
+services:
+  # 1. Base de Datos MySQL 8.0 para Producción
+  db:
+    image: mysql:8.0
+    container_name: servitab_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-RootPasswordSuperSeguro2026!}
+      MYSQL_DATABASE: ${MYSQL_DB:-servitab_water}
+      MYSQL_USER: ${MYSQL_USER:-servitab_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Servitab2026Password!}
+    volumes:
+      - db_data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. Servidor de Aplicación SERVITAB (Gunicorn + Flask)
+  web:
+    build: .
+    container_name: servitab_app
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-supersecretkey_servitab_prod_2026}
+      USE_MYSQL: "true"
+      MYSQL_HOST: db
+      MYSQL_PORT: 3306
+      MYSQL_USER: ${MYSQL_USER:-servitab_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Servitab2026Password!}
+      MYSQL_DB: ${MYSQL_DB:-servitab_water}
+      REGION_NAME: "Villahermosa, Tabasco"
+      ORGANIZATION_NAME: "SERVITAB S.A. de C.V."
+      DEFAULT_CURRENCY: "MXN"
+      WATER_RATE_PER_M3: "18.50"
+      GUNICORN_WORKERS: 4
+      GUNICORN_THREADS: 2
+    command: >
+      sh -c "flask --app app.py init-db &&
+             flask --app app.py seed-villahermosa &&
+             gunicorn --config gunicorn.conf.py wsgi:app"
+    expose:
+      - "8000"
+
+  # 3. Proxy Inverso Nginx (Web Server)
+  nginx:
+    image: nginx:alpine
+    container_name: servitab_nginx
+    restart: always
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/servitab.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./app/static:/var/www/servitab/app/static:ro
+      - certs:/etc/letsencrypt
+
+volumes:
+  db_data:
+  certs:

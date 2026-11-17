@@ -1,0 +1,16 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.env
+.env.*
+instance/*.db
+*.sqlite3
+.DS_Store
+Thumbs.db
+.vscode
+.idea
