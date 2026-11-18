@@ -34,4 +34,10 @@ def create_app():
     register_auth_blueprints(app)
     register_cli_commands(app)
 
+    from flask import redirect, url_for
+
+    @app.route("/")
+    def index():
+        return redirect(url_for("auth.login"))
+
     return app
