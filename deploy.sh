@@ -16,17 +16,17 @@ echo "=================================================================="
 
 # 1. Verificar archivo de configuración .env
 if [ ! -f .env ]; then
-    echo "⚠️  Archivo .env no encontrado. Copiando desde .env.example..."
+    echo "  Archivo .env no encontrado. Copiando desde .env.example..."
     cp .env.example .env
-    echo "❗ Por favor revisa y ajusta las credenciales en .env antes de continuar."
+    echo " Por favor revisa y ajusta las credenciales en .env antes de continuar."
 fi
 
 if [ "$MODE" = "docker" ]; then
-    echo "🐳 Desplegando mediante Docker Compose..."
+    echo " Desplegando mediante Docker Compose..."
     docker compose down --remove-orphans || true
     docker compose build --pull
     docker compose up -d
-    echo "✅ Contenedores levantados con éxito."
+    echo "Contenedores levantados con éxito."
     docker compose ps
 
 elif [ "$MODE" = "vps" ]; then
@@ -64,7 +64,7 @@ elif [ "$MODE" = "vps" ]; then
     fi
     echo "✅ Despliegue en VPS completado."
 else
-    echo "❌ Modo no reconocido: $MODE. Usa 'docker' o 'vps'."
+    echo " Modo no reconocido: $MODE. Usa 'docker' o 'vps'."
     exit 1
 fi
 
