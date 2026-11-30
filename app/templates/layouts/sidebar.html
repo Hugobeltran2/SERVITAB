@@ -16,12 +16,20 @@
     ] %}
     {% set report_menu_open = current_endpoint in report_endpoints %}
 
-    {% if role == 'staff' %}
-      <a href="{{ url_for('staff_meter_reading.list_readings') }}"><i class="fas fa-tachograph-digital"></i> Lecturas de Medidores</a>
+    {% if role == 'user' %}
+      <a href="{{ url_for('user_pipa.list_pipas') }}"><i class="fas fa-truck-droplet"></i> Solicitar Pipa</a>
+      <a href="{{ url_for('user_pipa.user_profile') }}"><i class="fas fa-id-card"></i> Mi Perfil</a>
+      <a href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
+    {% elif role == 'staff' %}
       <a href="{{ url_for('staff_main.staff_profile') }}"><i class="fas fa-id-card"></i> Mi Perfil</a>
+      <a href="{{ url_for('staff_customer.list_customers') }}"><i class="fas fa-users"></i> Clientes</a>
+      <a href="{{ url_for('staff_meter_reading.list_readings') }}"><i class="fas fa-tachograph-digital"></i> Lecturas de Medidores</a>
+      <a href="{{ url_for('staff_invoice.list_invoices') }}"><i class="fas fa-file-invoice"></i> Recibos de Agua</a>
+      <a href="{{ url_for('staff_pipa.list_pipas') }}"><i class="fas fa-truck-droplet"></i> Solicitudes de Pipas</a>
       <a href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     {% elif role == 'counter' %}
-      <a href="{{ url_for('receipt.list_receipts') }}"><i class="fas fa-file-invoice-dollar"></i> Recibos y Cobro</a>
+      <a href="{{ url_for('counter_receipt.list_receipts') }}"><i class="fas fa-file-invoice-dollar"></i> Caja y Cobranza</a>
+      <a href="{{ url_for('counter_pipa.list_pipas') }}"><i class="fas fa-truck-droplet"></i> Cobro de Pipas</a>
       <a href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt"></i> Cerrar Sesión</a>
     {% else %}
       <a href="{{ url_for('main.admin_dashboard') }}"><i class="fas fa-gauge-high"></i> Panel de Control</a>

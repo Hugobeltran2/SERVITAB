@@ -1,12 +1,14 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
-from app.extensions import db
 from datetime import datetime
+from flask import Blueprint, render_template, request, redirect, url_for, flash
 
+from app.extensions import db
 from app.Auth.blueprints.auth.views import login_required, role_required
 from app.Admin.blueprints.customer.models import Customer
 from app.Admin.blueprints.meter.models import Meter
+from app.Admin.blueprints.invoice.models import Invoice
 from app.Admin.blueprints.invoice.views import sync_invoice_from_reading
 from app.Admin.blueprints.meter_reading.models import MeterReading
+from app.Admin.blueprints.receipt.models import Receipt
 from app.Staff.helpers import current_staff_service_area_id, current_staff_user
 from app.utils.billing import calculate_reading_values, customer_reading_snapshot, get_default_water_rate
 
@@ -28,9 +30,9 @@ def _apply_filters(query, service_area_id):
     date_to = request.args.get("date_to")
 
     if service_area_id:
-        query = query.join(Customer, Customer.id == MeterReading.customer_id).filter(Customer.service_area_id == service_area_id)
-    else:
-        query = query.filter(False)
+        query = query.join(Customer, Customer.id == MeterReading.customer_id).filter(
+            Customer.service_area_id == service_area_id
+        )
 
     if customer_id:
         query = query.filter(MeterReading.customer_id == customer_id)
@@ -46,13 +48,11 @@ def _apply_filters(query, service_area_id):
 
 
 def _customer_meter_map(service_area_id):
-    meters = (
-        Meter.query.join(Customer, Customer.id == Meter.customer_id)
-        .filter(Customer.service_area_id == service_area_id)
-        .order_by(Meter.id.asc())
-        .all()
-        if service_area_id else []
-    )
+    query = Meter.query.join(Customer, Customer.id == Meter.customer_id)
+    if service_area_id:
+        query = query.filter(Customer.service_area_id == service_area_id)
+    meters = query.order_by(Meter.id.asc()).all()
+
     customer_to_meter = {}
     for meter in meters:
         if meter.customer_id and meter.customer_id not in customer_to_meter:
@@ -61,12 +61,12 @@ def _customer_meter_map(service_area_id):
 
 
 def _allowed_customer(service_area_id, customer_id):
-    if not service_area_id or not customer_id:
+    if not customer_id:
         return None
-    return Customer.query.filter(
-        Customer.id == customer_id,
-        Customer.service_area_id == service_area_id,
-    ).first()
+    query = Customer.query.filter(Customer.id == customer_id)
+    if service_area_id:
+        query = query.filter(Customer.service_area_id == service_area_id)
+    return query.first()
 
 
 @meter_reading_bp.route("/staff/meter-readings")
@@ -85,19 +85,20 @@ def list_readings():
     query = _apply_filters(MeterReading.query, service_area_id).order_by(MeterReading.id.desc())
     pagination = query.paginate(page=page, per_page=per_page, error_out=False, max_per_page=100)
 
-    active_customers = []
+    customer_query = Customer.query.filter(Customer.status == "active")
     if service_area_id:
-        active_customers = (
-            Customer.query
-            .filter(Customer.status == "active", Customer.service_area_id == service_area_id)
-            .order_by(Customer.customer_name.asc())
-            .all()
-        )
+        customer_query = customer_query.filter(Customer.service_area_id == service_area_id)
+    active_customers = customer_query.order_by(Customer.customer_name.asc()).all()
 
     customer_to_meter = _customer_meter_map(service_area_id)
+    service_area_name = (
+        staff_user.service_area.area_name
+        if staff_user and staff_user.service_area
+        else "Todas las zonas (Operación general)"
+    )
 
     return render_template(
-        "meter_reading/list.html",
+        "staff_meter_reading/list.html",
         readings=pagination.items,
         pagination=pagination,
         per_page=per_page,
@@ -107,7 +108,7 @@ def list_readings():
         customer_latest=customer_reading_snapshot(),
         default_rate=get_default_water_rate(),
         staff_user=staff_user,
-        service_area_name=staff_user.service_area.area_name if staff_user and staff_user.service_area else None,
+        service_area_name=service_area_name,
     )
 
 
@@ -123,16 +124,16 @@ def create_reading():
 
     customer = _allowed_customer(service_area_id, customer_id)
     if not customer or not reading_date or current_read is None:
-        flash("Customer, Reading Date and Current reading are required.", "danger")
-        return redirect(url_for("staff_meter_reading.list_readings", **request.args))
+        flash("Cliente, fecha de lectura y lectura actual son obligatorios (dentro de tu zona permitida).", "danger")
+        return redirect(url_for("staff_meter_reading.list_readings"))
 
     if not meter_id:
         meter = Meter.query.filter(Meter.customer_id == customer_id).order_by(Meter.id.asc()).first()
         meter_id = meter.id if meter else None
 
     if not meter_id:
-        flash("Please assign a meter to this customer first.", "danger")
-        return redirect(url_for("staff_meter_reading.list_readings", **request.args))
+        flash("Asigna primero un medidor a este cliente antes de registrar la lectura.", "danger")
+        return redirect(url_for("staff_meter_reading.list_readings"))
 
     last_read, rate_per_m3, used_water_m3, amount_due = calculate_reading_values(
         customer_id,
@@ -155,8 +156,8 @@ def create_reading():
     db.session.flush()
     sync_invoice_from_reading(rec)
     db.session.commit()
-    flash("Meter reading created and invoice generated.", "success")
-    return redirect(url_for("staff_meter_reading.list_readings", **request.args))
+    flash("Lectura de medidor registrada y recibo generado.", "success")
+    return redirect(url_for("staff_meter_reading.list_readings"))
 
 
 @meter_reading_bp.route("/staff/meter-readings/<int:rec_id>/edit", methods=["POST"])
@@ -166,6 +167,10 @@ def edit_reading(rec_id):
     service_area_id = current_staff_service_area_id()
     rec = MeterReading.query.get_or_404(rec_id)
 
+    if not _allowed_customer(service_area_id, rec.customer_id):
+        flash("No tienes permiso para editar lecturas de otra zona.", "danger")
+        return redirect(url_for("staff_meter_reading.list_readings"))
+
     customer_id = request.form.get("customer_id", type=int)
     meter_id = request.form.get("meter_id", type=int)
     reading_date = _to_date(request.form.get("reading_date"))
@@ -173,16 +178,16 @@ def edit_reading(rec_id):
 
     customer = _allowed_customer(service_area_id, customer_id)
     if not customer or not reading_date or current_read is None:
-        flash("Customer, Reading Date and Current reading are required.", "danger")
-        return redirect(url_for("staff_meter_reading.list_readings", **request.args))
+        flash("Cliente, fecha de lectura y lectura actual son obligatorios (dentro de tu zona permitida).", "danger")
+        return redirect(url_for("staff_meter_reading.list_readings"))
 
     if not meter_id:
         meter = Meter.query.filter(Meter.customer_id == customer_id).order_by(Meter.id.asc()).first()
         meter_id = meter.id if meter else None
 
     if not meter_id:
-        flash("Please assign a meter to this customer first.", "danger")
-        return redirect(url_for("staff_meter_reading.list_readings", **request.args))
+        flash("Asigna primero un medidor a este cliente.", "danger")
+        return redirect(url_for("staff_meter_reading.list_readings"))
 
     last_read, rate_per_m3, used_water_m3, amount_due = calculate_reading_values(
         customer_id,
@@ -202,5 +207,30 @@ def edit_reading(rec_id):
 
     sync_invoice_from_reading(rec)
     db.session.commit()
-    flash("Meter reading updated and invoice synchronized.", "success")
-    return redirect(url_for("staff_meter_reading.list_readings", **request.args))
+    flash("Lectura actualizada y recibo sincronizado.", "success")
+    return redirect(url_for("staff_meter_reading.list_readings"))
+
+
+@meter_reading_bp.route("/staff/meter-readings/<int:rec_id>/delete", methods=["POST"])
+@login_required
+@role_required("Staff")
+def delete_reading(rec_id):
+    service_area_id = current_staff_service_area_id()
+    rec = MeterReading.query.get_or_404(rec_id)
+
+    if not _allowed_customer(service_area_id, rec.customer_id):
+        flash("No tienes permiso para eliminar lecturas de otra zona.", "danger")
+        return redirect(url_for("staff_meter_reading.list_readings"))
+
+    inv = Invoice.query.filter_by(reading_id=rec.id).first()
+    if inv:
+        has_receipts = Receipt.query.filter_by(invoice_id=inv.id).first()
+        if has_receipts:
+            flash("No se puede eliminar la lectura porque el recibo asociado ya tiene pagos registrados.", "warning")
+            return redirect(url_for("staff_meter_reading.list_readings"))
+        db.session.delete(inv)
+
+    db.session.delete(rec)
+    db.session.commit()
+    flash("Lectura de medidor eliminada correctamente.", "info")
+    return redirect(url_for("staff_meter_reading.list_readings"))

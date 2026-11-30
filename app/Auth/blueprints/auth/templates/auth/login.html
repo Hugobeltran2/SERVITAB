@@ -220,7 +220,7 @@
                         <label for="username">Usuario</label>
                         <div class="input-with-icon">
                             <i class="fas fa-user"></i>
-                            <input type="text" id="username" name="username" class="form-control" placeholder="Ingrese su usuario del SAS">
+                            <input type="text" id="username" name="username" class="form-control" placeholder="Ingrese su usuario de SERVITAB">
                         </div>
                     </div>
                     
@@ -234,6 +234,10 @@
                     
                     <button type="submit" class="btn-login">Iniciar Sesión</button>
                 </form>
+
+                <div style="text-align:center; margin-top:12px; font-size:0.82rem;">
+                    ¿No tienes cuenta? <a href="{{ url_for('auth.register') }}" style="color:#3498db; text-decoration:none; font-weight:500;">Regístrate aquí</a>
+                </div>
             </div>
             
             <div class="card-footer">
@@ -254,7 +258,7 @@
                     e.preventDefault();
 
                     const flashContainer = document.querySelector('.flash-messages');
-                    flashContainer.innerHTML = '<div class="alert alert-danger">Please fill in all fields</div>';
+                    flashContainer.innerHTML = '<div class="alert alert-danger">Por favor complete todos los campos</div>';
                     flashContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 }
             });

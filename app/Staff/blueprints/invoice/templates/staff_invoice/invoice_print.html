@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html class="light" lang="en">
+<html class="light" lang="es">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Invoice {{ inv.invoice_no }}</title>
+  <title>Recibo {{ inv.invoice_no }} - SERVITAB</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;700&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet"/>
@@ -45,10 +45,9 @@
 <div class="relative flex min-h-screen w-full flex-col text-text-light dark:text-text-dark overflow-x-hidden">
   <div class="flex items-center bg-background-light dark:bg-background-dark p-4 justify-between border-b border-border-light dark:border-border-dark no-print">
     <button class="flex items-center justify-center h-12 w-12 text-text-light dark:text-text-dark" onclick="window.history.back()"><span class="material-symbols-outlined text-2xl">arrow_back</span></button>
-    <h2 class="text-lg font-bold flex-1 text-center">Invoice {{ inv.invoice_no }}</h2>
+    <h2 class="text-lg font-bold flex-1 text-center">Recibo {{ inv.invoice_no }}</h2>
     <div class="flex items-center justify-end gap-1">
-      <button class="flex items-center justify-center h-12 w-12 text-text-light dark:text-text-dark" onclick="downloadPDF()" title="Download PDF"><span class="material-symbols-outlined text-2xl">download</span></button>
-      <button class="flex items-center justify-center h-12 w-12 text-text-light dark:text-text-dark" onclick="window.print()" title="Print"><span class="material-symbols-outlined text-2xl">print</span></button>
+      <button class="flex items-center justify-center h-12 w-12 text-text-light dark:text-text-dark" onclick="window.print()" title="Imprimir"><span class="material-symbols-outlined text-2xl">print</span></button>
     </div>
   </div>
 
@@ -56,67 +55,57 @@
     <div id="invoiceArea" class="max-w-3xl mx-auto bg-white dark:bg-background-dark p-6 sm:p-8 rounded-lg shadow-paper print-shadow-none">
       <div class="flex justify-between items-start mb-6">
         <div class="flex items-center space-x-3"><div class="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center"><span class="material-symbols-outlined text-primary text-3xl">water_drop</span></div></div>
-        <div class="text-right text-xs text-slate-600 dark:text-slate-400"><p class="font-bold text-base text-text-light dark:text-text-dark">WSMS</p><p>Water Supply Management System</p></div>
+        <div class="text-right text-xs text-slate-600 dark:text-slate-400">
+          <p class="font-bold text-base text-text-light dark:text-text-dark">SERVITAB S.A. de C.V.</p>
+          <p>Servicios Privados de Agua Potable - Villahermosa, Tabasco</p>
+        </div>
       </div>
 
       <div class="mb-6">
-        <h3 class="text-lg font-bold mb-3 text-primary">Invoice Details</h3>
+        <h3 class="text-lg font-bold mb-3 text-primary">Detalle del Recibo</h3>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead class="text-xs text-slate-500 dark:text-slate-400 uppercase bg-row-light dark:bg-row-dark">
               <tr>
-                <th class="px-4 py-3">Invoice #</th>
-                <th class="px-4 py-3">Customer Name</th>
-                <th class="px-4 py-3">Due Date</th>
-                <th class="px-4 py-3 text-right">Last Reading (m?)</th>
-                <th class="px-4 py-3 text-right">Current Reading (m?)</th>
-                <th class="px-4 py-3 text-right">Used (m?)</th>
-                <th class="px-4 py-3 text-right">Amount</th>
+                <th class="px-4 py-3">Folio</th>
+                <th class="px-4 py-3">Cliente</th>
+                <th class="px-4 py-3">Vencimiento</th>
+                <th class="px-4 py-3 text-right">Lectura Anterior (m³)</th>
+                <th class="px-4 py-3 text-right">Lectura Actual (m³)</th>
+                <th class="px-4 py-3 text-right">Consumo (m³)</th>
+                <th class="px-4 py-3 text-right">Importe</th>
               </tr>
             </thead>
             <tbody>
               <tr class="border-b border-border-light dark:border-border-dark bg-white dark:bg-background-dark">
                 <td class="px-4 py-4 font-medium">{{ inv.invoice_no }}</td>
                 <td class="px-4 py-4">{{ cust.customer_name if cust else '' }}</td>
-                <td class="px-4 py-4">{{ inv.due_date.strftime('%Y-%m-%d') if inv.due_date else '' }}</td>
+                <td class="px-4 py-4">{{ inv.due_date.strftime('%d/%m/%Y') if inv.due_date else '' }}</td>
                 <td class="px-4 py-4 text-right">{{ '%.2f'|format(inv.last_read_m3 or 0) }}</td>
                 <td class="px-4 py-4 text-right">{{ '%.2f'|format(inv.current_read_m3 or 0) }}</td>
                 <td class="px-4 py-4 text-right">{{ '%.2f'|format(inv.used_water_m3 or 0) }}</td>
-                <td class="px-4 py-4 text-right">{{ '%.2f'|format(inv.amount or 0) }} {{ inv.currency or 'USD' }}</td>
+                <td class="px-4 py-4 text-right">${{ '%.2f'|format(inv.amount or 0) }} {{ inv.currency or 'MXN' }}</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <div class="bg-primary/20 rounded-xl p-5 text-center mb-6">
-        <p class="text-sm text-primary uppercase font-bold">Total Amount Due</p>
-        <p class="text-4xl font-bold text-primary tracking-tight mt-1">{{ '%.2f'|format(inv.amount or 0) }} {{ inv.currency or 'USD' }}</p>
+      <div class="border-t border-border-light dark:border-border-dark pt-4 mb-6 text-xs text-slate-500 dark:text-slate-400 space-y-2">
+        <p><span class="font-bold text-text-light dark:text-text-dark">Fecha de Emisión:</span> {{ inv.issue_date.strftime('%d/%m/%Y') if inv.issue_date else today.strftime('%d/%m/%Y') }}</p>
+        <p><span class="font-bold text-text-light dark:text-text-dark">Medidor:</span> {{ meter.meter_serial if meter else 'N/A' }}</p>
+        {% if inv.remarks %}
+          <p><span class="font-bold text-text-light dark:text-text-dark">Observaciones:</span> {{ inv.remarks }}</p>
+        {% endif %}
+        <p><span class="font-bold text-text-light dark:text-text-dark">Nota:</span> Realizar su pago antes de la fecha de vencimiento en Cajas SERVITAB, SPEI o establecimientos autorizados.</p>
       </div>
 
-      <div class="text-sm text-slate-600 dark:text-slate-400 mt-8">
-        <div class="text-center mb-8">
-          <p class="font-bold text-base text-primary">Thank you for being a valued customer!</p>
-          <p class="text-xs">Your timely payments help us maintain and improve our water services.</p>
-          <br>
-          <p>{{ today }}</p>
-        </div>
-        <div class="grid grid-cols-2 gap-8 pt-8 text-xs text-text-light dark:text-text-dark">
-          <div class="flex flex-col"><div class="border-b border-border-light dark:border-border-dark pt-12"></div><p class="font-bold mt-2 text-center">Manager Signature</p></div>
-          <div class="flex flex-col"><div class="border-b border-border-light dark:border-border-dark pt-12"></div><p class="font-bold mt-2 text-center">Billing Person Signature</p></div>
-        </div>
+      <div class="text-center text-xs text-slate-500 dark:text-slate-400 pt-4 border-t border-border-light dark:border-border-dark">
+        <p class="font-bold text-sm text-text-light dark:text-text-dark mb-1">Gracias por su preferencia</p>
+        <p>SERVITAB S.A. de C.V. — Villahermosa, Centro, Tabasco</p>
       </div>
     </div>
   </div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script>
-  function downloadPDF() {
-    const element = document.getElementById('invoiceArea');
-    const opt = { margin: 0.5, filename: '{{ inv.invoice_no }}.pdf', image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } };
-    html2pdf().set(opt).from(element).save();
-  }
-</script>
 </body>
 </html>
-

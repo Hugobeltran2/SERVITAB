@@ -1,0 +1,289 @@
+{% extends 'layouts/base.html' %}
+
+{% block title %}Recibos de Agua{% endblock %}
+
+{% block content %}
+<style>
+  .ro[readonly]{ background:#f1f2f6!important; color:#6b7280!important; border-color:#e5e7eb!important; cursor:not-allowed; }
+  .page-size{ margin-top: 10px; margin-bottom: 10px; }
+  .filter-bar .filter-header { background: var(--wsms-primary,#2eaadf); color:#fff; border-radius:8px; padding:.55rem .9rem; cursor:pointer; user-select:none; transition:background .3s ease; margin: 20px 0 10px; }
+  .filter-bar .filter-header:hover{ background:#219acb; }
+  #filter-chevron{ transition: transform .25s ease; }
+</style>
+
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h4 class="mb-0">Recibos de Agua</h4>
+      <div class="text-muted">Zona operativa: {{ service_area_name }}</div>
+    </div>
+    <div class="d-flex gap-2">
+      {% if unbilled_readings %}
+        <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#invoiceCreateModal">
+          <i class="fa fa-plus me-1"></i> Generar Recibo
+        </button>
+      {% endif %}
+      <a href="{{ url_for('staff_meter_reading.list_readings') }}" class="btn btn-outline-primary btn-sm">
+        <i class="fa fa-tachograph-digital me-1"></i> Ir a Lecturas
+      </a>
+    </div>
+  </div>
+
+  {% with messages=get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  {% set active_count = (1 if request.args.get('invoice_no') else 0) + (1 if request.args.get('customer_id') else 0) + (1 if request.args.get('status') else 0) %}
+  <div class="filter-bar mb-4 mt-2">
+    <div class="filter-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#filtersCollapse" aria-expanded="{{ 'true' if active_count > 0 else 'false' }}" aria-controls="filtersCollapse" style="cursor:pointer">
+      <div class="d-flex align-items-center gap-2 text-white"><i class="fa fa-filter"></i><strong>Opciones de Filtro</strong></div>
+      <div class="d-flex align-items-center gap-2 text-white"><span><span id="filter-active-count">{{ active_count }}</span> activos</span><i class="fa fa-chevron-down" id="filter-chevron"></i></div>
+    </div>
+
+    <div id="filtersCollapse" class="collapse {% if active_count > 0 %}show{% endif %}">
+      <form id="filtersForm" method="GET" action="{{ url_for('staff_invoice.list_invoices') }}" class="row g-2 p-3 align-items-end">
+        <div class="col-md-3 col-sm-6">
+          <label class="form-label mb-1">Folio de Recibo</label>
+          <input type="text" name="invoice_no" class="form-control form-control-sm" placeholder="Ej. INV-0001" value="{{ request.args.get('invoice_no','') }}">
+        </div>
+        <div class="col-md-4 col-sm-6">
+          <label class="form-label mb-1">Cliente</label>
+          <select name="customer_id" class="form-select form-select-sm">
+            <option value="">Todos</option>
+            {% for c in customers %}
+              <option value="{{ c.id }}" {{ 'selected' if request.args.get('customer_id')|int == c.id else '' }}>
+                {{ c.customer_name }} ({{ c.customer_id }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3 col-sm-6">
+          <label class="form-label mb-1">Estado</label>
+          <select name="status" class="form-select form-select-sm">
+            <option value="">Todos</option>
+            <option value="unpaid" {{ 'selected' if request.args.get('status') == 'unpaid' else '' }}>Pendiente</option>
+            <option value="partial" {{ 'selected' if request.args.get('status') == 'partial' else '' }}>Parcial</option>
+            <option value="paid" {{ 'selected' if request.args.get('status') == 'paid' else '' }}>Pagado</option>
+          </select>
+        </div>
+        <div class="col-md-2 col-sm-12 text-end">
+          <a href="{{ url_for('staff_invoice.list_invoices') }}" class="btn btn-secondary btn-sm"><i class="fa fa-rotate-right me-1"></i> Restablecer</a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="mb-2 page-size">
+    <form method="get" class="d-inline">
+      {% for k, v in request.args.items() if k not in ['per_page', 'page'] %}
+        <input type="hidden" name="{{ k }}" value="{{ v }}">
+      {% endfor %}
+      <select name="per_page" class="form-select form-select-sm w-auto d-inline-block" onchange="this.form.submit()" aria-label="Filas por página">
+        {% for n in allowed_per_page %}
+          <option value="{{ n }}" {{ 'selected' if per_page == n else '' }}>{{ n }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-striped table-hover align-middle table-sm">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Folio</th>
+          <th>Cliente</th>
+          <th>Medidor</th>
+          <th>Anterior (m³)</th>
+          <th>Actual (m³)</th>
+          <th>Consumo (m³)</th>
+          <th>Tarifa</th>
+          <th>Importe</th>
+          <th>Estado</th>
+          <th>Emisión</th>
+          <th>Vencimiento</th>
+          <th class="text-end">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in invoices %}
+          {% set st = (i.status or '')|lower %}
+          <tr>
+            <td>{{ i.id }}</td>
+            <td class="fw-semibold">{{ i.invoice_no }}</td>
+            <td>{{ i.customer.customer_name if i.customer else '' }}</td>
+            <td>{{ i.reading.meter.meter_serial if i.reading and i.reading.meter else '' }}</td>
+            <td>{{ '%.2f'|format(i.last_read_m3 or 0) }}</td>
+            <td>{{ '%.2f'|format(i.current_read_m3 or 0) }}</td>
+            <td>{{ '%.2f'|format(i.used_water_m3 or 0) }}</td>
+            <td>${{ '%.2f'|format(i.rate_per_m3 or 0) }}</td>
+            <td>${{ '%.2f'|format(i.amount or 0) }} {{ i.currency or 'MXN' }}</td>
+            <td>
+              <span class="badge rounded-pill {{ 'text-bg-success' if st == 'paid' else 'text-bg-warning' if st == 'partial' else 'text-bg-danger' }}">
+                {{ 'Pagado' if st == 'paid' else 'Parcial' if st == 'partial' else 'Pendiente' }}
+              </span>
+            </td>
+            <td>{{ i.issue_date or '' }}</td>
+            <td>{{ i.due_date or '' }}</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('staff_invoice.print_invoice', invoice_id=i.id) }}">
+                <i class="fa fa-print me-1"></i> Imprimir
+              </a>
+              <button type="button"
+                      class="btn btn-outline-primary btn-sm"
+                      data-bs-toggle="modal"
+                      data-bs-target="#invoiceEditModal"
+                      data-id="{{ i.id }}"
+                      data-invoice_no="{{ i.invoice_no }}"
+                      data-due_date="{{ i.due_date.isoformat() if i.due_date else '' }}"
+                      data-remarks="{{ i.remarks or '' }}">
+                Editar
+              </button>
+              <form method="POST"
+                    action="{{ url_for('staff_invoice.delete_invoice', invoice_id=i.id) }}"
+                    class="d-inline"
+                    onsubmit="return confirm('¿Eliminar el recibo {{ i.invoice_no }}?');">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Eliminar</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="13" class="text-center text-muted py-3">No hay recibos registrados.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <nav aria-label="Paginación" class="mt-2">
+    <ul class="pagination pagination-sm justify-content-end mb-0">
+      {% set keep = namespace(pairs=[]) %}
+      {% for k, v in request.args.items() if k not in ['page', 'per_page'] %}
+        {% set _ = keep.pairs.append(k ~ '=' ~ (v|urlencode)) %}
+      {% endfor %}
+      {% set keep_qs = keep.pairs|join('&') %}
+      {% set first_href = url_for('staff_invoice.list_invoices') ~ '?' ~ (keep_qs ~ '&' if keep_qs else '') ~ 'page=1&per_page=' ~ per_page %}
+      {% set prev_href  = url_for('staff_invoice.list_invoices') ~ '?' ~ (keep_qs ~ '&' if keep_qs else '') ~ 'page=' ~ (pagination.prev_num or 1) ~ '&per_page=' ~ per_page %}
+      {% set next_href  = url_for('staff_invoice.list_invoices') ~ '?' ~ (keep_qs ~ '&' if keep_qs else '') ~ 'page=' ~ (pagination.next_num or pagination.pages) ~ '&per_page=' ~ per_page %}
+      {% set last_href  = url_for('staff_invoice.list_invoices') ~ '?' ~ (keep_qs ~ '&' if keep_qs else '') ~ 'page=' ~ pagination.pages ~ '&per_page=' ~ per_page %}
+
+      <li class="page-item {{ 'disabled' if not pagination.has_prev }}"><a class="page-link" href="{{ first_href }}">Primero</a></li>
+      <li class="page-item {{ 'disabled' if not pagination.has_prev }}"><a class="page-link" href="{{ prev_href }}">&laquo;</a></li>
+      {% set start = max(1, pagination.page - 2) %}
+      {% set end = min(pagination.pages, pagination.page + 2) %}
+      {% for p in range(start, end + 1) %}
+        <li class="page-item {{ 'active' if p == pagination.page }}">
+          <a class="page-link" href="{{ url_for('staff_invoice.list_invoices', invoice_no=request.args.get('invoice_no'), customer_id=request.args.get('customer_id'), status=request.args.get('status'), per_page=per_page, page=p) }}">{{ p }}</a>
+        </li>
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if not pagination.has_next }}"><a class="page-link" href="{{ next_href }}">&raquo;</a></li>
+      <li class="page-item {{ 'disabled' if not pagination.has_next }}"><a class="page-link" href="{{ last_href }}">Último</a></li>
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+
+{% if unbilled_readings %}
+<div class="modal fade" id="invoiceCreateModal" tabindex="-1" aria-labelledby="invoiceCreateLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('staff_invoice.create_invoice') }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="invoiceCreateLabel">Generar Recibo desde Lectura</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label">Lectura pendiente de facturar</label>
+          <select name="reading_id" class="form-select form-select-sm" required>
+            <option value="">-- seleccionar lectura --</option>
+            {% for r in unbilled_readings %}
+              <option value="{{ r.id }}">
+                #{{ r.id }} - {{ r.customer.customer_name if r.customer else r.customer_id }} ({{ r.reading_date }}) - ${{ '%.2f'|format(r.amount_due or 0) }} MXN
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary btn-sm" type="submit">Generar</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="modal fade" id="invoiceEditModal" tabindex="-1" aria-labelledby="invoiceEditLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="invoiceEditForm" method="POST">
+        <div class="modal-header">
+          <h5 class="modal-title" id="invoiceEditLabel">Editar Recibo <span id="edit_invoice_no_label"></span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label">Fecha de Vencimiento</label>
+            <input id="edit_due_date" name="due_date" type="date" class="form-control form-control-sm" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Observaciones</label>
+            <textarea id="edit_remarks" name="remarks" rows="2" class="form-control form-control-sm" placeholder="Notas operativas del recibo"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary btn-sm" type="submit">Actualizar</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+{{ super() }}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const editModal = document.getElementById('invoiceEditModal');
+  editModal.addEventListener('show.bs.modal', (event) => {
+    const btn = event.relatedTarget;
+    const id = btn.dataset.id;
+    const form = document.getElementById('invoiceEditForm');
+    form.action = "{{ url_for('staff_invoice.edit_invoice', invoice_id=0) }}".replace('0', id);
+    document.getElementById('edit_invoice_no_label').textContent = btn.dataset.invoice_no || '';
+    document.getElementById('edit_due_date').value = btn.dataset.due_date || '';
+    document.getElementById('edit_remarks').value = btn.dataset.remarks || '';
+  });
+
+  const filtersForm = document.getElementById('filtersForm');
+  const collapseEl = document.getElementById('filtersCollapse');
+  const chevron = document.getElementById('filter-chevron');
+  const countEl = document.getElementById('filter-active-count');
+  function activeCount() {
+    const params = new FormData(filtersForm);
+    let c = 0;
+    if ((params.get('invoice_no') || '').trim()) c++;
+    if ((params.get('customer_id') || '').trim()) c++;
+    if ((params.get('status') || '').trim()) c++;
+    return c;
+  }
+  function updateCount() { countEl.textContent = activeCount(); }
+  filtersForm.querySelectorAll('select, input').forEach(el => {
+    el.addEventListener('change', () => { updateCount(); filtersForm.submit(); });
+  });
+  collapseEl.addEventListener('shown.bs.collapse', () => { chevron.style.transform = 'rotate(180deg)'; });
+  collapseEl.addEventListener('hidden.bs.collapse', () => { chevron.style.transform = 'rotate(0deg)'; });
+  if (collapseEl.classList.contains('show')) chevron.style.transform = 'rotate(180deg)';
+});
+</script>
+{% endblock %}

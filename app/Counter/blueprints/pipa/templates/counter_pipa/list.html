@@ -1,0 +1,105 @@
+{% extends 'layouts/base.html' %}
+
+{% block title %}Cobro de Pipas | SERVITAB{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h4 class="mb-0"><i class="fas fa-cash-register text-success me-2"></i>Cobro de Servicios de Pipa</h4>
+      <div class="text-muted small">Caja y Recaudación SERVITAB</div>
+    </div>
+    <a href="{{ url_for('counter_receipt.list_receipts') }}" class="btn btn-outline-secondary btn-sm">Ir a Caja General</a>
+  </div>
+
+  {% with messages=get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <form method="GET" class="row g-2 align-items-end mb-3">
+    <div class="col-md-4">
+      <label class="form-label mb-1 small">Buscar</label>
+      <input type="text" name="q" class="form-control form-control-sm" placeholder="Folio / Solicitante / Teléfono" value="{{ q_text or '' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label mb-1 small">Estado de Pago</label>
+      <select name="payment_status" class="form-select form-select-sm" onchange="this.form.submit()">
+        <option value="">Todos</option>
+        <option value="Pendiente" {{ 'selected' if pay_filter == 'Pendiente' else '' }}>Pendiente</option>
+        <option value="Pagado" {{ 'selected' if pay_filter == 'Pagado' else '' }}>Pagado</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary btn-sm w-100">Filtrar</button>
+    </div>
+    <div class="col-md-2">
+      <a href="{{ url_for('counter_pipa.list_pipas') }}" class="btn btn-secondary btn-sm w-100">Restablecer</a>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table table-striped table-hover align-middle table-sm">
+      <thead class="table-light">
+        <tr>
+          <th>Folio</th>
+          <th>Solicitante</th>
+          <th>Capacidad / Tipo</th>
+          <th>Estado Operativo</th>
+          <th>Importe</th>
+          <th>Pago</th>
+          <th class="text-end">Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in requests_list %}
+          <tr>
+            <td><span class="badge bg-light text-dark border">{{ r.folio }}</span></td>
+            <td>
+              <div class="fw-semibold">{{ r.requester_name }}</div>
+              <small class="text-muted">{{ r.phone }}</small>
+            </td>
+            <td>{{ "{:,}".format(r.capacity_liters) }} L &bull; {{ r.service_type }}</td>
+            <td><span class="badge bg-info text-dark">{{ r.status }}</span></td>
+            <td class="fw-bold">${{ "{:,.2f}".format(r.estimated_cost|float) }} MXN</td>
+            <td>
+              <span class="badge {{ 'bg-success' if r.payment_status == 'Pagado' else 'bg-warning text-dark' }}">
+                {{ r.payment_status }}
+              </span>
+              {% if r.payment_method %}
+                <div class="small text-muted">{{ r.payment_method }}</div>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if r.payment_status != 'Pagado' %}
+                <form method="POST" action="{{ url_for('counter_pipa.pay_pipa', req_id=r.id) }}" class="d-inline-flex gap-1 align-items-center">
+                  <select name="payment_method" class="form-select form-select-sm" style="width:auto;">
+                    {% for pm in payment_methods %}
+                      <option value="{{ pm }}">{{ pm }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-success btn-sm">
+                    <i class="fas fa-check me-1"></i> Cobrar
+                  </button>
+                </form>
+              {% else %}
+                <span class="text-success small"><i class="fas fa-check-circle"></i> Cobrado</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="7" class="text-center py-4 text-muted">No hay servicios de pipa por mostrar.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

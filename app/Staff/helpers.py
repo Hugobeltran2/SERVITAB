@@ -1,13 +1,17 @@
 from flask import session
+from sqlalchemy import func
 
 from app.Auth.blueprints.auth.models import User
 
 
 def current_staff_user():
-    user_id = session.get('user_id')
+    user_id = session.get("user_id")
     if not user_id:
         return None
-    return User.query.filter_by(id=user_id, role='Staff').first()
+    return User.query.filter(
+        User.id == user_id,
+        func.lower(User.role) == "staff",
+    ).first()
 
 
 def current_staff_service_area_id():
