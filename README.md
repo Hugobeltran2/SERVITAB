@@ -21,57 +21,6 @@ El sistema permite administrar el ciclo hídrico completo de operaciones privada
 
 ---
 
-## Instalación y Puesta en Marcha Local
-
-### 1. Clonar el repositorio
-```bash
-git clone https://github.com/TU_USUARIO/servitab-water-management.git
-cd servitab-water-management
-```
-
-### 2. Crear y activar el entorno virtual
-En Windows (PowerShell):
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-```
-En Linux / macOS:
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Instalar dependencias
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Inicializar y precargar datos de Villahermosa
-```bash
-flask --app app.py init-db
-flask --app app.py seed-villahermosa
-```
-
-### 5. Iniciar el servidor de desarrollo
-```bash
-python app.py
-```
-Abre en tu navegador: `http://127.0.0.1:5000`
-
----
-
-##  Credenciales Precargadas para Evaluación
-
-| Rol | Usuario | Contraseña | Perfil |
-| :--- | :--- | :--- | :--- |
-| **Administrador** | `admin_servitab` | `AdminServitab2026!` | Acceso total al panel, reportes y configuración |
-| **Operador Planta** | `operador_planta` | `Operador2026!` | Registro de dosificación química y lecturas |
-| **Logística Pipas** | `logistica_pipas` | `Pipas2026!` | Control de distribución y lecturas de medidores |
-| **Cajero / Cobranza** | `cajero_servitab` | `CajaServitab2026!` | Emisión de comprobantes y cobro de recibos |
-
-
-
----
 
 ## 📄 Licencia
 
